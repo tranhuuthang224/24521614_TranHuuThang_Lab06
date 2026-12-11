@@ -1,23 +1,55 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { LogIn, LogOut, ShieldAlert } from 'lucide-react';
 import { INITIAL_POSTS, INITIAL_STORIES } from './data/seedEvidence';
 import { useAuth } from './hooks/useAuth';
 import { usePusherDelta } from './hooks/useSocialFeed';
 import { StoriesStrip } from './components/StoriesStrip';
-import { EvidenceUploadForm } from './components/EvidenceUploadForm';
+import { MediaUpload } from './components/MediaUpload';
 import { PostStream } from './components/PostStream';
 import { AuthDialog } from './components/AuthDialog';
-import type { Post, Story } from './types/post';
+import { PostSchema, type Post, type Story } from './types/post';
 import styles from './App.module.css';
 
 export const App: React.FC = () => {
   const { user, signIn, register, signOut } = useAuth();
-  const { posts, prependPost } = usePusherDelta(INITIAL_POSTS);
+  const { posts, prependPost, replacePosts } = usePusherDelta(INITIAL_POSTS);
   const [activeStoryId, setActiveStoryId] = useState<string | null>(
     INITIAL_STORIES[0]?._id ?? null,
   );
   const [authDialogOpen, setAuthDialogOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    const apiBase = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '');
+
+    void (async () => {
+      try {
+        const res = await fetch(`${apiBase}/api/v2/posts`, {
+          signal: controller.signal,
+        });
+        if (!res.ok) return;
+        const data: unknown = await res.json();
+        if (!Array.isArray(data)) return;
+        const validPosts: Post[] = [];
+        for (const item of data) {
+          const parsed = PostSchema.safeParse(item);
+          if (parsed.success) {
+            validPosts.push(parsed.data);
+          }
+        }
+        if (validPosts.length > 0) {
+          replacePosts(validPosts);
+        }
+      } catch {
+        // Offline / standalone frontend mode keeps INITIAL_POSTS intact
+      }
+    })();
+
+    return () => {
+      controller.abort();
+    };
+  }, [replacePosts]);
 
   const handleSelectStory = (story: Story) => {
     setActiveStoryId((prev) => (prev === story._id ? null : story._id));
@@ -40,7 +72,7 @@ export const App: React.FC = () => {
             <div>
               <h1 className={styles.brandTitle}>#JusticeForHimassTanVuu</h1>
               <p className={styles.brandSubtitle}>
-                UIT-S3T Lab 6 • Typed Social Evidence Feed &amp; Community Dossier
+                UIT-S3T Lab 6 • Typed Social Evidence Feed &amp; Signed Media Pipeline
               </p>
             </div>
           </div>
@@ -96,10 +128,10 @@ export const App: React.FC = () => {
           onSelectStory={handleSelectStory}
         />
 
-        <EvidenceUploadForm
+        <MediaUpload
           user={user}
           onRequireAuth={() => setAuthDialogOpen(true)}
-          onEvidenceCreated={(created) => {
+          onPostPublished={(created) => {
             prependPost(created);
           }}
         />
