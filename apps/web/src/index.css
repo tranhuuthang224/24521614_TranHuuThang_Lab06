@@ -1,0 +1,80 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+:root {
+  color-scheme: dark;
+  --bg-page: #0b1120;
+  --surface-header: #0f172a;
+  --surface-card: #131c31;
+  --surface-elevated: #1b2742;
+  --surface-input: #0b1326;
+  --text-primary: #f8fafc;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+  --border-subtle: #1e293b;
+  --border-strong: #334155;
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-soft: rgba(56, 189, 248, 0.16);
+  --accent-text: #7dd3fc;
+  --success-bg: rgba(16, 185, 129, 0.18);
+  --success-text: #6ee7b7;
+  --success-border: rgba(52, 211, 153, 0.45);
+  --warning-bg: rgba(245, 158, 11, 0.18);
+  --warning-text: #fcd34d;
+  --danger-bg: rgba(239, 68, 68, 0.18);
+  --danger-text: #fca5a5;
+  --danger-border: rgba(248, 113, 113, 0.45);
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  min-height: 100dvh;
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+  font-family:
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    Roboto,
+    sans-serif;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  background: rgba(2, 6, 23, 0.78);
+  backdrop-filter: blur(4px);
+}
+
+:where(a, button, input, textarea, select):focus-visible {
+  outline: 3px solid #38bdf8;
+  outline-offset: 2px;
+}
+
+button {
+  font: inherit;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
