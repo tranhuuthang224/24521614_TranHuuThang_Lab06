@@ -1,0 +1,35 @@
+{
+  "name": "24521614-tranhuuthang-lab06",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "description": "UIT-S3T Lab 06: Media Social Architecture, Signed Direct Uploads, Custom MCP Server v2, Bounded ToolLoopAgent & 2026 CI Gates",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "dev:web": "npm run dev --workspace=@lab6/web",
+    "dev:api": "npm run dev --workspace=@lab6/api",
+    "mcp:stdio": "npm run start:stdio --workspace=@lab6/mcp-audit-server",
+    "mcp:http": "npm run start:http --workspace=@lab6/mcp-audit-server",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "lint": "eslint .",
+    "test": "npm run test --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present",
+    "test:e2e": "playwright test",
+    "verify:all": "npm run typecheck && npm run lint && npm run test && npm run build"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.25.0",
+    "@types/node": "^24.0.0",
+    "eslint": "^9.25.0",
+    "eslint-plugin-jsx-a11y": "^6.10.2",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "globals": "^16.0.0",
+    "tsx": "^4.19.3",
+    "typescript": "^5.9.3",
+    "typescript-eslint": "^8.31.0",
+    "vitest": "^5.1.2"
+  }
+}
