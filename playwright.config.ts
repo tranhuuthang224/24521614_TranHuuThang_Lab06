@@ -45,6 +45,7 @@ export default defineConfig({
       timeout: 30_000,
       env: {
         VITE_API_BASE_URL: `http://127.0.0.1:${E2E_API_PORT}`,
+        VITE_CACHE_DIR: 'node_modules/.vite-e2e',
       },
     },
   ],
