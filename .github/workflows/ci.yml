@@ -5,6 +5,7 @@ on:
     branches: [main, ex1, ex2, ex3]
   pull_request:
     branches: [main]
+  workflow_dispatch:
 
 jobs:
   quality-gate:
