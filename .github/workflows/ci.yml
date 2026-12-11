@@ -1,0 +1,42 @@
+name: Full-Stack CI Quality Pipeline
+
+on:
+  push:
+    branches: [main, ex1, ex2, ex3]
+  pull_request:
+    branches: [main]
+
+jobs:
+  quality-gate:
+    name: TypeCheck, Lint, Vitest & Playwright E2E
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Gate 1 — TypeScript Strict Check (tsc --noEmit)
+        run: npm run typecheck
+
+      - name: Gate 2 — ESLint & WCAG A11y Lint
+        run: npm run lint
+
+      - name: Gate 3 — Vitest Unit & Integration Suites
+        run: npm run test
+
+      - name: Production Build Verification
+        run: npm run build
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Gate 4 — Playwright E2E & Live Accessibility Audit
+        run: npm run test:e2e

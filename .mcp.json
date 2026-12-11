@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "lab6-audit-server": {
+      "command": "npm",
+      "args": ["run", "mcp:stdio"],
+      "description": "Custom Lab 6 MCP Server v2 exposing check_env_leaks and audit_wcag_buttons over stdio."
+    },
+    "playwright": {
+      "command": "npx",
+      "args": ["-y", "@playwright/mcp@latest", "--headless"],
+      "description": "Playwright MCP server for deterministic accessibility tree snapshots via browser_snapshot."
+    },
+    "chrome-devtools": {
+      "command": "npx",
+      "args": ["-y", "chrome-devtools-mcp@latest"],
+      "description": "Chrome DevTools MCP server for LCP/INP performance traces, CORS header inspection, and console logs."
+    }
+  }
+}

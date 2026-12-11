@@ -1,4 +1,6 @@
-import { Schema, model, models, type InferSchemaType, type Model } from 'mongoose';
+import mongoose, { type InferSchemaType, type Model } from 'mongoose';
+
+const { Schema } = mongoose;
 
 /**
  * Exercise 1.2 & Sprint 2 Code Contract (Slides 11 & 25):
@@ -25,4 +27,5 @@ PostSchema.index({ authorUid: 1, createdAt: -1 });
 export type PostAttrs = InferSchemaType<typeof PostSchema>;
 
 export const Post: Model<PostAttrs> =
-  (models.Post as Model<PostAttrs> | undefined) ?? model<PostAttrs>('Post', PostSchema);
+  (mongoose.models.Post as Model<PostAttrs> | undefined) ??
+  mongoose.model<PostAttrs>('Post', PostSchema);
