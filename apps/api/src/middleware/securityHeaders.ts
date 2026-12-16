@@ -5,7 +5,7 @@ export const ENTERPRISE_CSP = [
   "script-src 'self'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob: https:",
-  "connect-src 'self' http://127.0.0.1:* http://localhost:* https://api.cloudinary.com https://*.pusher.com wss://*.pusher.com https://*.ingest.sentry.io",
+  "connect-src 'self' http://127.0.0.1:* http://localhost:* https://api.cloudinary.com https://*.r2.cloudflarestorage.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://*.pusher.com wss://*.pusher.com https://*.ingest.sentry.io https://*.ingest.us.sentry.io https://*.ingest.de.sentry.io",
   "font-src 'self' data:",
   "object-src 'none'",
   "frame-ancestors 'none'",
