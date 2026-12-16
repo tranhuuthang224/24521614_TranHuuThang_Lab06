@@ -18,38 +18,10 @@ services:
       - key: VITE_SENTRY_DSN
         sync: false
       - key: ALLOWED_ORIGINS
-        value: ""
-      - key: MONGODB_URI
-        value: ""
+        sync: false
       - key: CLOUDINARY_CLOUD_NAME
-        value: ""
+        sync: false
       - key: CLOUDINARY_API_KEY
-        value: ""
+        sync: false
       - key: CLOUDINARY_API_SECRET
-        value: ""
-      - key: VITE_FIREBASE_API_KEY
-        value: ""
-      - key: VITE_FIREBASE_AUTH_DOMAIN
-        value: ""
-      - key: VITE_FIREBASE_PROJECT_ID
-        value: ""
-      - key: VITE_FIREBASE_APP_ID
-        value: ""
-      - key: FIREBASE_PROJECT_ID
-        value: ""
-      - key: FIREBASE_CLIENT_EMAIL
-        value: ""
-      - key: FIREBASE_PRIVATE_KEY
-        value: ""
-      - key: PUSHER_APP_ID
-        value: ""
-      - key: PUSHER_KEY
-        value: ""
-      - key: PUSHER_SECRET
-        value: ""
-      - key: PUSHER_CLUSTER
-        value: ap1
-      - key: VITE_PUSHER_KEY
-        value: ""
-      - key: VITE_PUSHER_CLUSTER
-        value: ap1
+        sync: false
