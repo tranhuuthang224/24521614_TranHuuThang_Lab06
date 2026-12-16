@@ -6,6 +6,7 @@
   "scripts": {
     "start:stdio": "tsx src/stdio.ts",
     "start:http": "tsx src/http.ts",
+    "start:pr-reviewer": "tsx src/prReviewer/httpReviewer.ts",
     "build": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"

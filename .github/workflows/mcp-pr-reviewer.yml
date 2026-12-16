@@ -1,0 +1,54 @@
+name: Zero-Trust Read-Only MCP PR Reviewer
+
+on:
+  pull_request:
+    branches: [main]
+
+# Guardrail 01 & 03: Strictly read-only permissions; zero production secrets exposed to fork PRs
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  mcp-readonly-audit:
+    name: Read-Only Secret, WCAG & CWV PR Audit
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout PR code (read-only)
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Generate Read-Only MCP PR Review Markdown Table
+        run: |
+          npx tsx -e "
+          import { scanDirectoryForEnvLeaks } from './packages/mcp-audit-server/src/scanners/envLeaks';
+          import { scanDirectoryForWcagButtons } from './packages/mcp-audit-server/src/scanners/wcagButtons';
+          import { formatPrReviewMarkdown } from './packages/mcp-audit-server/src/prReviewer/reviewFormatter';
+          import * as fs from 'node:fs';
+          const run = async () => {
+            const envReport = await scanDirectoryForEnvLeaks('./apps');
+            const wcagReport = await scanDirectoryForWcagButtons('./apps/web/src/components');
+            const review = formatPrReviewMarkdown({
+              prTitle: process.env.PR_TITLE || 'Pull Request Audit',
+              targetDir: './apps',
+              envReport,
+              wcagReport,
+            });
+            console.log(review.markdownTable);
+            if (process.env.GITHUB_STEP_SUMMARY) {
+              fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, review.markdownTable + '\n');
+            }
+            if (!review.approvedForHumanReview) process.exit(1);
+          };
+          run();
+          "
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}

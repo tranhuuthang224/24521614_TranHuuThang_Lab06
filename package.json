@@ -14,6 +14,7 @@
     "start": "npm run start --workspace=@lab6/api",
     "mcp:stdio": "npm run start:stdio --workspace=@lab6/mcp-audit-server",
     "mcp:http": "npm run start:http --workspace=@lab6/mcp-audit-server",
+    "mcp:pr-reviewer": "npm run start:pr-reviewer --workspace=@lab6/mcp-audit-server",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "lint": "eslint .",
     "test": "npm run test --workspaces --if-present",
