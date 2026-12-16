@@ -2,7 +2,7 @@ name: Full-Stack CI Quality Pipeline
 
 on:
   push:
-    branches: [main, ex1, ex2, ex3, hw1, hw2, hw3]
+    branches: [main, ex1, ex2, ex3, hw1, hw2, hw3, bonus1, bonus2, bonus3, bonus4]
   pull_request:
     branches: [main]
   workflow_dispatch:

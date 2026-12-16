@@ -231,3 +231,23 @@ Each entry below records a concrete AI hallucination, legacy API regression, or 
 4. **Verified Manual Fix Applied:**
    - Implemented pure `computeConsecutiveLosingStreak(matches)` in both `apps/api/src/routes/mandan.ts` and `apps/web/src/data/seedManDan.ts` sorting by `matchday` and scanning backwards from the latest result until the first non-`'L'` breaks the streak, while separately preserving `longestLosingStreak`.
    - Covered every streak edge case (empty list, contiguous losses, draw reset, win reset, re-losing after win) in `apps/api/src/__tests__/hw3.test.ts`, `apps/web/src/__tests__/hw3.test.tsx`, and live Playwright E2E `tests/e2e/mandan-tracker.spec.ts`.
+
+---
+
+## Bonus Advanced Hardening Audits (`bonus1` – `bonus4`)
+
+### Audit 12 — High-Frequency Per-Token `setState` Degrading INP During AI Streaming (`bonus4` — Slide 39)
+
+1. **Prompt / Trigger:**
+   > Streaming live AI audit output token-by-token into a React 19 UI log panel.
+2. **Faulty Draft Output:**
+   ```tsx
+   stream.on('token', (chunk) => {
+     setOutput((prev) => prev + chunk); // Fires 60-200 synchronous React renders per second!
+   });
+   ```
+3. **Architectural Root-Cause Explanation:**
+   - Calling synchronous `setState` on every individual LLM token forces repeated layout & paint thrashing, pushing Interaction to Next Paint (INP) well past the 200ms threshold when users click buttons or switch tabs while streaming.
+4. **Verified Manual Fix Applied:**
+   - Implemented `apps/web/src/hooks/useBatchedTokenStream.ts` accumulating incoming tokens inside a mutable ref buffer and flushing once per animation frame inside `requestAnimationFrame` + React 19 `startTransition(...)`, with `cancelAnimationFrame` unmount cleanup.
+   - Verified in `apps/web/src/__tests__/bonus4.test.tsx` (60 rapid tokens coalesced into **1 single frame flush**) and live Chromium Playwright E2E `tests/e2e/bonus-hardening.spec.ts`.

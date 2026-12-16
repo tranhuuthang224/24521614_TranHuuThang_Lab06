@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Activity, Flame, LogIn, LogOut, ShieldAlert } from 'lucide-react';
+import { Activity, Flame, Lock, LogIn, LogOut, ShieldAlert } from 'lucide-react';
 import { INITIAL_POSTS, INITIAL_STORIES } from './data/seedEvidence';
 import { useAuth } from './hooks/useAuth';
 import { useOptimisticSocialFeed } from './hooks/useOptimisticSocialFeed';
@@ -8,6 +8,7 @@ import { MediaUpload } from './components/MediaUpload';
 import { PostStream } from './components/PostStream';
 import { AuthDialog } from './components/AuthDialog';
 import { ManDanTracker } from './components/ManDanTracker';
+import { AiAuditStreamPanel } from './components/AiAuditStreamPanel';
 import {
   isSentryConfigured,
   subscribeWebVitals,
@@ -16,7 +17,7 @@ import {
 import { PostSchema, type Post, type Story } from './types/post';
 import styles from './App.module.css';
 
-type ActiveHubView = 'evidence' | 'mandan';
+type ActiveHubView = 'evidence' | 'mandan' | 'hardening';
 
 export const App: React.FC = () => {
   const { user, signIn, register, signOut } = useAuth();
@@ -157,6 +158,18 @@ export const App: React.FC = () => {
               <Flame size={16} aria-hidden="true" />
               <span>Man Dan FC Streak Tracker (HW3)</span>
             </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeView === 'hardening'}
+              className={
+                activeView === 'hardening' ? styles.hubTabActive : styles.hubTabButton
+              }
+              onClick={() => setActiveView('hardening')}
+            >
+              <Lock size={16} aria-hidden="true" />
+              <span>Hardening &amp; AI Stream (Bonus A4)</span>
+            </button>
           </div>
         </nav>
       </header>
@@ -213,11 +226,13 @@ export const App: React.FC = () => {
 
             <PostStream posts={posts} onSharePost={handleSharePost} />
           </>
-        ) : (
+        ) : activeView === 'mandan' ? (
           <ManDanTracker
             user={user}
             onRequireAuth={() => setAuthDialogOpen(true)}
           />
+        ) : (
+          <AiAuditStreamPanel />
         )}
       </main>
 

@@ -6,6 +6,7 @@ import express, { type Express } from 'express';
 import helmet from 'helmet';
 import { errorHandler } from './middleware/errorHandler';
 import { createMediaSigningRateLimiter, type RateLimitOptions } from './middleware/rateLimit';
+import { enterpriseSecurityHeaders } from './middleware/securityHeaders';
 import { createCloudinarySignRouter } from './routes/cloudinarySign';
 import { createGovernanceRouter } from './routes/governance';
 import { createManDanRouter } from './routes/mandan';
@@ -39,6 +40,7 @@ export function createApp(options: CreateAppOptions = {}): Express {
       crossOriginResourcePolicy: { policy: 'cross-origin' },
     }),
   );
+  app.use(enterpriseSecurityHeaders);
 
   app.use(
     cors({
