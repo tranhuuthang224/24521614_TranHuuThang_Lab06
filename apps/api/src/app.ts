@@ -5,7 +5,9 @@ import cors from 'cors';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
 import { errorHandler } from './middleware/errorHandler';
+import { createMediaSigningRateLimiter, type RateLimitOptions } from './middleware/rateLimit';
 import { createCloudinarySignRouter } from './routes/cloudinarySign';
+import { createGovernanceRouter } from './routes/governance';
 import { createManDanRouter } from './routes/mandan';
 import { createMediaRouter } from './routes/media';
 import { createPostsRouter } from './routes/posts';
@@ -13,7 +15,11 @@ import { createPostsRouter } from './routes/posts';
 const THIS_DIR = path.dirname(fileURLToPath(import.meta.url));
 const WEB_DIST_DIR = path.resolve(THIS_DIR, '../../web/dist');
 
-export function createApp(): Express {
+export interface CreateAppOptions {
+  mediaRateLimit?: RateLimitOptions;
+}
+
+export function createApp(options: CreateAppOptions = {}): Express {
   const app = express();
 
   const configuredOrigins = (
@@ -58,11 +64,17 @@ export function createApp(): Express {
     });
   });
 
+  const mediaRateLimiter = createMediaSigningRateLimiter(options.mediaRateLimit);
+  app.use('/api/v2/media/sign', mediaRateLimiter);
+  app.use('/api/v2/media/sign-cloudinary', mediaRateLimiter);
+  app.use('/api/v2/sign-cloudinary', mediaRateLimiter);
+
   app.use('/api/v2/media', createMediaRouter());
   app.use('/api/v2/media', createCloudinarySignRouter());
   app.use('/api/v2', createCloudinarySignRouter());
   app.use('/api/v2/posts', createPostsRouter());
   app.use('/api/v2/mandan', createManDanRouter());
+  app.use('/api/v2/governance', createGovernanceRouter());
 
   // Homework 3 Production Delivery: Single-port SPA serving (Render / Docker)
   const shouldServeSpa =
