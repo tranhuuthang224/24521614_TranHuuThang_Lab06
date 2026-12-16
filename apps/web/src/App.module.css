@@ -635,3 +635,216 @@
   gap: 0.65rem;
   margin-top: 0.25rem;
 }
+
+/* Homework 3: Hub Navigation Tabs, Man Dan FC Tracker & Sentry Telemetry Footer */
+.hubNav {
+  border-top: 1px solid var(--border-subtle);
+  background: rgba(11, 17, 32, 0.85);
+}
+
+.hubNavInner {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 0.5rem 1.25rem;
+  display: flex;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+
+.hubTabButton,
+.hubTabActive {
+  min-height: 44px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.5rem 0.95rem;
+  border-radius: 10px;
+  font-size: 0.88rem;
+  font-weight: 600;
+  border: 1px solid var(--border-strong);
+}
+
+.hubTabButton {
+  background: var(--surface-card);
+  color: var(--text-secondary);
+}
+
+.hubTabActive {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #ffffff;
+}
+
+.trackerStack {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+}
+
+.crisisPill {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--danger-text);
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+  border-radius: 999px;
+  padding: 0.25rem 0.75rem;
+}
+
+.safePill {
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--success-text);
+  background: var(--success-bg);
+  border: 1px solid var(--success-border);
+  border-radius: 999px;
+  padding: 0.25rem 0.75rem;
+}
+
+.kpiGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.9rem;
+}
+
+.kpiCard {
+  background: var(--surface-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.kpiCard[data-alert='true'] {
+  border-color: var(--danger-border);
+  background: rgba(127, 29, 29, 0.22);
+}
+
+.kpiLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.kpiValue {
+  font-size: 1.75rem;
+  font-weight: 800;
+  color: var(--text-primary);
+  line-height: 1.2;
+}
+
+.kpiSub {
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+}
+
+.tableWrapper {
+  overflow-x: auto;
+}
+
+.standingsTable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+}
+
+.tableCaption {
+  text-align: left;
+  font-size: 0.82rem;
+  color: var(--text-secondary);
+  margin-bottom: 0.65rem;
+}
+
+.standingsTable th,
+.standingsTable td {
+  padding: 0.65rem 0.75rem;
+  text-align: left;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.standingsTable th {
+  color: var(--text-secondary);
+  font-weight: 700;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.manDanRow {
+  background: rgba(239, 68, 68, 0.14);
+}
+
+.crisisBadge {
+  display: inline-flex;
+  align-items: center;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--danger-text);
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+  padding: 0.18rem 0.55rem;
+  border-radius: 6px;
+}
+
+.reactionList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.reactionCard {
+  background: var(--surface-elevated);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  padding: 0.9rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.telemetryFooter {
+  margin-top: auto;
+  border-top: 1px solid var(--border-subtle);
+  background: var(--surface-header);
+}
+
+.telemetryInner {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 0.75rem 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.telemetryTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.8rem;
+  color: var(--text-secondary);
+  font-weight: 600;
+}
+
+.vitalsRow {
+  display: flex;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.vitalBadge {
+  font-size: 0.76rem;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: var(--accent-text);
+  background: var(--accent-soft);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 6px;
+  padding: 0.2rem 0.5rem;
+}

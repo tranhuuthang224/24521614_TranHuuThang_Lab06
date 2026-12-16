@@ -3,6 +3,7 @@ import mongoose from 'mongoose';
 import { createApp } from './app';
 
 const PORT = Number(process.env.PORT ?? 4000);
+const HOST = process.env.NODE_ENV === 'production' ? '0.0.0.0' : '127.0.0.1';
 const MONGODB_URI = process.env.MONGODB_URI;
 
 async function bootstrap() {
@@ -17,8 +18,8 @@ async function bootstrap() {
   }
 
   const app = createApp();
-  app.listen(PORT, '127.0.0.1', () => {
-    console.info(`[api] Express 5 media signing server listening on http://127.0.0.1:${PORT}`);
+  app.listen(PORT, HOST, () => {
+    console.info(`[api] Express 5 media signing server listening on http://${HOST}:${PORT}`);
   });
 }
 

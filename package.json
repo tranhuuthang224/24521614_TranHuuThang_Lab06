@@ -11,6 +11,7 @@
   "scripts": {
     "dev:web": "npm run dev --workspace=@lab6/web",
     "dev:api": "npm run dev --workspace=@lab6/api",
+    "start": "npm run start --workspace=@lab6/api",
     "mcp:stdio": "npm run start:stdio --workspace=@lab6/mcp-audit-server",
     "mcp:http": "npm run start:http --workspace=@lab6/mcp-audit-server",
     "typecheck": "npm run typecheck --workspaces --if-present",

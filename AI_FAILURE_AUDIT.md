@@ -178,3 +178,56 @@ Each entry below records a concrete AI hallucination, legacy API regression, or 
 4. **Verified Manual Fix Applied:**
    - Updated `apps/api/src/models/Post.ts` to import the default `mongoose` module (`import mongoose, { type InferSchemaType, type Model } from 'mongoose'`) and access `mongoose.Schema`, `mongoose.models.Post`, and `mongoose.model<PostAttrs>(...)`.
    - Verified BOTH Vitest (`19/19`) AND live Playwright Chromium E2E (`2/2`) pass end-to-end with zero console or server errors.
+
+---
+
+## Homework Capstone Audits (`hw1` – `hw3`)
+
+### Audit 09 — Removed `page.accessibility.snapshot()` API in Playwright 1.66 (`hw2` — Slide 31)
+
+1. **Prompt / Trigger:**
+   > Implementing Homework 2's `audit_wcag_route` MCP tool from the Slide 31 blueprint calling `await page.accessibility.snapshot()`.
+2. **Faulty Draft Output:**
+   ```ts
+   const snapshot = await page.accessibility.snapshot();
+   const violations = parseA11ySnapshot(snapshot);
+   ```
+3. **Architectural Root-Cause Explanation:**
+   - Checking `node_modules/playwright-core/types/types.d.ts` in Playwright `1.66.0` confirmed that legacy `page.accessibility.snapshot()` was removed in favor of `page.locator('body').ariaSnapshot()`. Blindly copying legacy Playwright snippets causes immediate TypeScript compilation and runtime crashes.
+4. **Verified Manual Fix Applied:**
+   - Implemented `packages/mcp-audit-server/src/tools/auditWcag.ts` using Playwright 1.66's `await page.locator('body').ariaSnapshot()` combined with deterministic live DOM WCAG 2.2 AA inspection (unlabeled buttons, unassociated form controls, skipped heading hierarchy, missing `img alt`, obsolete `<center>`, `< 44px` touch targets).
+   - Verified end-to-end in `packages/mcp-audit-server/src/__tests__/hw2.test.ts` launching real headless Chromium against both `/clean` (`0` violations) and `/broken` (`>= 4` violations, `isError: true`).
+
+---
+
+### Audit 10 — Unit Mismatch on Core Web Vitals `CLS` in Sentry RUM (`hw3` — Slide 32)
+
+1. **Prompt / Trigger:**
+   > Instrumenting `trackCoreWebVitals` with `@sentry/react` v11 `Sentry.setMeasurement(metric.name, metric.value, 'millisecond')` for `LCP`, `INP`, and `CLS`.
+2. **Faulty Draft Output:**
+   ```ts
+   export function trackCoreWebVitals(metric: { name: string; value: number }) {
+     Sentry.setMeasurement(metric.name, metric.value, 'millisecond');
+   }
+   ```
+3. **Architectural Root-Cause Explanation:**
+   - `LCP` and `INP` are durations measured in `'millisecond'`, whereas Cumulative Layout Shift (`CLS`) is a **unitless** layout shift score (`< 0.1` target). Passing `'millisecond'` for `CLS` distorts Sentry performance dashboards and threshold alerts.
+4. **Verified Manual Fix Applied:**
+   - Updated `apps/web/src/lib/observability.ts` so `CLS` passes unit `''` (dimensionless) while `LCP` and `INP` pass `'millisecond'`, paired with explicit Google CWV budget ratings (`LCP <= 2500ms`, `INP <= 200ms`, `CLS <= 0.1`).
+   - Verified via `apps/web/src/__tests__/hw3.test.tsx`.
+
+---
+
+### Audit 11 — Naive Total-Loss Counter vs. Consecutive Losing-Streak Edge Case (`hw3` — Slide 21)
+
+1. **Prompt / Trigger:**
+   > Building the Man Dan FC Consecutive Losing-Streak tracker and streak-edge regression tests.
+2. **Faulty Draft Output:**
+   ```ts
+   const losingStreak = matches.filter((m) => m.result === 'L').length;
+   ```
+3. **Architectural Root-Cause Explanation:**
+   - Filtering total `'L'` matches ignores chronological matchday order and fails to reset the active losing streak to `0` when a club earns a Draw (`'D'`) or Win (`'W'`), causing false crisis alerts after the streak is broken.
+4. **Verified Manual Fix Applied:**
+   - Implemented pure `computeConsecutiveLosingStreak(matches)` in both `apps/api/src/routes/mandan.ts` and `apps/web/src/data/seedManDan.ts` sorting by `matchday` and scanning backwards from the latest result until the first non-`'L'` breaks the streak, while separately preserving `longestLosingStreak`.
+   - Covered every streak edge case (empty list, contiguous losses, draw reset, win reset, re-losing after win) in `apps/api/src/__tests__/hw3.test.ts`, `apps/web/src/__tests__/hw3.test.tsx`, and live Playwright E2E `tests/e2e/mandan-tracker.spec.ts`.
