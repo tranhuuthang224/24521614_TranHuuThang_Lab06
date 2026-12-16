@@ -1,6 +1,12 @@
-import 'dotenv/config';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import dotenv from 'dotenv';
 import mongoose from 'mongoose';
 import { createApp } from './app';
+
+const THIS_DIR = path.dirname(fileURLToPath(import.meta.url));
+dotenv.config({ path: path.resolve(THIS_DIR, '../../../.env') });
+dotenv.config();
 
 const PORT = Number(process.env.PORT ?? 4000);
 const HOST = process.env.NODE_ENV === 'production' ? '0.0.0.0' : '127.0.0.1';
