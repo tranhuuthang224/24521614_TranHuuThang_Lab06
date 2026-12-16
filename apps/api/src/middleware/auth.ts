@@ -31,7 +31,8 @@ function getFirebaseAdminAuth() {
 
 function parseDevBearerToken(token: string) {
   const allowDevAuth =
-    process.env.NODE_ENV !== 'production' && process.env.ALLOW_DEV_AUTH_TOKEN !== 'false';
+    process.env.ALLOW_DEV_AUTH_TOKEN === 'true' ||
+    (process.env.NODE_ENV !== 'production' && process.env.ALLOW_DEV_AUTH_TOKEN !== 'false');
   if (!allowDevAuth) return null;
 
   const match = /^dev-token:([a-zA-Z0-9_-]{2,64}):([a-zA-Z0-9_.-]{2,40})$/.exec(token);
