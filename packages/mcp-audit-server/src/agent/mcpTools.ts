@@ -4,6 +4,11 @@ import { tool } from 'ai';
 import { z } from 'zod';
 import { scanDirectoryForEnvLeaks } from '../scanners/envLeaks';
 import { scanDirectoryForWcagButtons } from '../scanners/wcagButtons';
+import { auditWcagRoute } from '../tools/auditWcag';
+import {
+  ProposeA11yPatchInputSchema,
+  proposeOrApplyA11yPatch,
+} from '../tools/proposeA11yPatch';
 
 /**
  * Read-only secret & legacy anti-pattern scanner tool for ToolLoopAgent.
@@ -20,7 +25,7 @@ export const scanSecretsTool = tool({
 });
 
 /**
- * Read-only WCAG 2.2 AA button/semantic control scanner tool for ToolLoopAgent.
+ * Read-only static WCAG 2.2 AA button/semantic control scanner tool (Sprint 3).
  */
 export const auditWcagTool = tool({
   description:
@@ -34,8 +39,34 @@ export const auditWcagTool = tool({
 });
 
 /**
- * Mutating patch application tool — ALWAYS gated by `toolApproval: { applyPatch: 'user-approval' }`
- * inside `ToolLoopAgent` so zero files are modified autonomously without human sign-off.
+ * Read-only live Playwright route accessibility inspector tool (Homework 2 — Slide 20 & 31).
+ */
+export const auditWcagRouteTool = tool({
+  description:
+    'Connects headless Playwright to inspect live DOM accessibility tree snapshots on a frontend route URL for WCAG 2.2 AA violations.',
+  inputSchema: z.object({
+    url: z.string().url(),
+  }),
+  execute: async ({ url }) => {
+    return auditWcagRoute(url);
+  },
+});
+
+/**
+ * Mutating unified-diff patch tool (Homework 2 — Slides 20 & 31).
+ * Strictly gated by `toolApproval: { propose_a11y_patch: 'user-approval' }` in `devQaAgent`.
+ */
+export const proposeA11yPatchTool = tool({
+  description:
+    'Generates a unified diff accessibility patch and applies it ONLY after explicit human developer approval.',
+  inputSchema: ProposeA11yPatchInputSchema,
+  execute: async (input) => {
+    return proposeOrApplyA11yPatch(input);
+  },
+});
+
+/**
+ * Mutating patch application tool (Sprint 3) — gated by `toolApproval: { applyPatch: 'user-approval' }`.
  */
 export const applyPatchTool = tool({
   description:

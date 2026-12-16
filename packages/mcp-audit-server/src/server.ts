@@ -2,6 +2,8 @@ import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import { scanDirectoryForEnvLeaks } from './scanners/envLeaks';
 import { scanDirectoryForWcagButtons } from './scanners/wcagButtons';
+import { registerWcagTool } from './tools/auditWcag';
+import { registerProposeA11yPatchTool } from './tools/proposeA11yPatch';
 
 const EnvLeakFindingSchema = z.object({
   file: z.string(),
@@ -34,13 +36,52 @@ export const WcagAuditOutputSchema = z.object({
   violations: z.array(WcagViolationSchema),
 });
 
+async function handleEnvLeakScan(dir: string, toolLabel: string) {
+  console.error(`[INFO] ${toolLabel} scanning directory: ${dir}`);
+  try {
+    const report = await scanDirectoryForEnvLeaks(dir);
+    if (!report.clean) {
+      return {
+        isError: true,
+        content: [
+          {
+            type: 'text' as const,
+            text: `Defect detected: ${report.leakCount} credential/legacy leak(s) found across ${report.scannedFiles} scanned files.\n${JSON.stringify(report.findings, null, 2)}`,
+          },
+        ],
+        structuredContent: report,
+      };
+    }
+
+    return {
+      content: [
+        {
+          type: 'text' as const,
+          text: `Clean: Zero leaked credentials or forbidden legacy patterns detected across ${report.scannedFiles} files.`,
+        },
+      ],
+      structuredContent: report,
+    };
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : String(err);
+    return {
+      isError: true,
+      content: [
+        {
+          type: 'text' as const,
+          text: `Scan failed: ${message}`,
+        },
+      ],
+    };
+  }
+}
+
 /**
- * Exercise 2.1 & Sprint 3 Part A Code Contract (Slides 13, 17 & 26):
+ * Exercise 2.1, Sprint 3 & Homework 2 Code Contract (Slides 13, 17, 20, 26 & 31):
  * Custom TypeScript MCP Server v2 (`@modelcontextprotocol/server` + `zod` v4).
- * - Uses `server.registerTool(...)` with strict Zod `inputSchema` & `outputSchema`
- * - Formats all outputs using MCP `structuredContent`
- * - Reports detected defects & recoverable failures via `{ isError: true, content: [...] }`
- * - Directs ALL diagnostic logs exclusively to `stderr` (`console.error`), keeping `stdout` pure JSON-RPC
+ * Registers:
+ * - Sprint 3 tools: `check_env_leaks`, `audit_wcag_buttons`
+ * - Homework 2 3-tool Dev-Agent suite: `scan_env_secrets` (readOnly), `audit_wcag_route` (readOnly Playwright), `propose_a11y_patch` (mutating, HITL approval)
  */
 export function createAuditMcpServer(): McpServer {
   const server = new McpServer({
@@ -48,6 +89,7 @@ export function createAuditMcpServer(): McpServer {
     version: '2.0.0',
   });
 
+  // Sprint 3 Tool 1
   server.registerTool(
     'check_env_leaks',
     {
@@ -64,47 +106,10 @@ export function createAuditMcpServer(): McpServer {
         idempotentHint: true,
       },
     },
-    async ({ dir }) => {
-      console.error(`[INFO] check_env_leaks scanning directory: ${dir}`);
-      try {
-        const report = await scanDirectoryForEnvLeaks(dir);
-        if (!report.clean) {
-          return {
-            isError: true,
-            content: [
-              {
-                type: 'text' as const,
-                text: `Defect detected: ${report.leakCount} credential/legacy leak(s) found across ${report.scannedFiles} scanned files.\n${JSON.stringify(report.findings, null, 2)}`,
-              },
-            ],
-            structuredContent: report,
-          };
-        }
-
-        return {
-          content: [
-            {
-              type: 'text' as const,
-              text: `Clean: Zero leaked credentials or forbidden legacy patterns detected across ${report.scannedFiles} files.`,
-            },
-          ],
-          structuredContent: report,
-        };
-      } catch (err: unknown) {
-        const message = err instanceof Error ? err.message : String(err);
-        return {
-          isError: true,
-          content: [
-            {
-              type: 'text' as const,
-              text: `Scan failed: ${message}`,
-            },
-          ],
-        };
-      }
-    },
+    async ({ dir }) => handleEnvLeakScan(dir, 'check_env_leaks'),
   );
 
+  // Sprint 3 Tool 2
   server.registerTool(
     'audit_wcag_buttons',
     {
@@ -161,6 +166,32 @@ export function createAuditMcpServer(): McpServer {
       }
     },
   );
+
+  // Homework 2 Tool 1: scan_env_secrets (readOnlyHint: true)
+  server.registerTool(
+    'scan_env_secrets',
+    {
+      title: 'Scan Environment Secrets & Credentials',
+      description:
+        'Read-only static AST/regex scanner inspecting project files, configs, and .env files to detect exposed API keys, unmasked tokens, or uncommitted credentials.',
+      inputSchema: z.object({
+        dir: z.string().min(1, 'Directory path is required.'),
+      }),
+      outputSchema: EnvLeakOutputSchema,
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+      },
+    },
+    async ({ dir }) => handleEnvLeakScan(dir, 'scan_env_secrets'),
+  );
+
+  // Homework 2 Tool 2: audit_wcag_route (readOnlyHint: true, Playwright live DOM)
+  registerWcagTool(server);
+
+  // Homework 2 Tool 3: propose_a11y_patch (readOnlyHint: false, HITL approval)
+  registerProposeA11yPatchTool(server);
 
   return server;
 }
