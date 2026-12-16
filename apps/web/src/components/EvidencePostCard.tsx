@@ -61,6 +61,12 @@ export const EvidencePostCard: React.FC<PostProps> = ({
                 <span>Optimistic Upload • Syncing...</span>
               </span>
             )}
+            {post.pendingSync && (
+              <span className={styles.pendingBadge} data-testid="pending-sync-badge">
+                <Clock size={14} aria-hidden="true" />
+                <span>Pending Sync</span>
+              </span>
+            )}
           </div>
         </div>
         <time dateTime={post.createdAt} className={styles.postTimestamp}>

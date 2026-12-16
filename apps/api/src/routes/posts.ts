@@ -37,6 +37,8 @@ export interface SerializedPost {
 }
 
 const memoryPosts: SerializedPost[] = [];
+const idempotencyCache = new Map<string, SerializedPost>();
+const inflightRequests = new Map<string, Promise<SerializedPost>>();
 
 function createPusherClient(): Pusher | null {
   if (
@@ -60,13 +62,21 @@ function isMongoConnected(): boolean {
   return mongoose.connection.readyState === 1;
 }
 
+function isDuplicateKeyError(err: unknown): boolean {
+  return (
+    typeof err === 'object' &&
+    err !== null &&
+    'code' in err &&
+    (err as { code?: unknown }).code === 11000
+  );
+}
+
 export function createPostsRouter(): Router {
   const router = Router();
   const pusherClient = createPusherClient();
 
   /**
    * GET /api/v2/posts (Slide 25 Express 5 Native Async Contract)
-   * Uses Mongoose 8 `.sort({ createdAt: -1 }).limit(20).lean()` when MongoDB is connected.
    */
   router.get('/', async (_req: Request, res: Response) => {
     if (isMongoConnected()) {
@@ -82,9 +92,9 @@ export function createPostsRouter(): Router {
   });
 
   /**
-   * POST /api/v2/posts (Slides 12, 19 & 25)
-   * Protected by Firebase Bearer Token Guard; idempotent on `clientRequestId`;
-   * persists lightweight JSON metadata & CDN URL and broadcasts Pusher delta.
+   * POST /api/v2/posts (Slides 12, 19, 25 & Bonus A1 Slide 36)
+   * Race-safe idempotency on `clientRequestId`: intercepts duplicate / concurrent double-submit bursts,
+   * short-circuits duplicate DB writes (including MongoDB E11000 unique-index collision), and returns cached HTTP 200.
    */
   router.post('/', verifyFirebaseToken, async (req: Request, res: Response) => {
     const parsed = CreatePostSchema.parse(req.body);
@@ -93,81 +103,148 @@ export function createPostsRouter(): Router {
       throw new HttpError(401, 'Unauthorized');
     }
 
-    if (parsed.clientRequestId) {
-      if (isMongoConnected()) {
-        const existing = await Post.findOne({
-          clientRequestId: parsed.clientRequestId,
-        }).lean();
-        if (existing) {
-          res.status(200).json(existing);
-          return;
-        }
-      } else {
-        const existing = memoryPosts.find(
-          (item) => item.clientRequestId === parsed.clientRequestId,
-        );
-        if (existing) {
-          res.status(200).json(existing);
-          return;
-        }
+    const reqId = parsed.clientRequestId;
+    if (reqId) {
+      const cached = idempotencyCache.get(reqId);
+      if (cached) {
+        res.status(200).json(cached);
+        return;
+      }
+
+      const inflight = inflightRequests.get(reqId);
+      if (inflight) {
+        const resolved = await inflight;
+        res.status(200).json(resolved);
+        return;
       }
     }
 
-    let created: SerializedPost;
+    const executePersist = async (): Promise<{ doc: SerializedPost; createdNew: boolean }> => {
+      if (reqId && isMongoConnected()) {
+        const existing = await Post.findOne({ clientRequestId: reqId }).lean();
+        if (existing) {
+          const serialized: SerializedPost = {
+            _id: String(existing._id),
+            authorUid: existing.authorUid,
+            username: existing.username,
+            caption: existing.caption,
+            mediaUrl: existing.mediaUrl,
+            matchTag: existing.matchTag ?? 'Verified Upload',
+            ...(existing.clientRequestId ? { clientRequestId: existing.clientRequestId } : {}),
+            verifiedCount: existing.verifiedCount ?? 0,
+            likeCount: existing.likeCount ?? 0,
+            moderatorVerified: Boolean(existing.moderatorVerified),
+            createdAt:
+              existing.createdAt instanceof Date
+                ? existing.createdAt.toISOString()
+                : new Date().toISOString(),
+          };
+          idempotencyCache.set(reqId, serialized);
+          return { doc: serialized, createdNew: false };
+        }
+      }
 
-    if (isMongoConnected()) {
-      const doc = await Post.create({
-        authorUid: user.uid,
-        username: user.displayName,
-        caption: parsed.caption,
-        mediaUrl: parsed.mediaUrl,
-        matchTag: parsed.matchTag ?? 'Verified Upload',
-        ...(parsed.clientRequestId ? { clientRequestId: parsed.clientRequestId } : {}),
-      });
-      const obj = doc.toObject();
-      created = {
-        _id: String(obj._id),
-        authorUid: obj.authorUid,
-        username: obj.username,
-        caption: obj.caption,
-        mediaUrl: obj.mediaUrl,
-        matchTag: obj.matchTag ?? 'Verified Upload',
-        ...(obj.clientRequestId ? { clientRequestId: obj.clientRequestId } : {}),
-        verifiedCount: obj.verifiedCount ?? 0,
-        likeCount: obj.likeCount ?? 0,
-        moderatorVerified: Boolean(obj.moderatorVerified),
-        createdAt:
-          obj.createdAt instanceof Date
-            ? obj.createdAt.toISOString()
-            : new Date().toISOString(),
-      };
-    } else {
-      created = {
-        _id: `post-${crypto.randomUUID()}`,
-        authorUid: user.uid,
-        username: user.displayName,
-        caption: parsed.caption,
-        mediaUrl: parsed.mediaUrl,
-        matchTag: parsed.matchTag ?? 'Verified Upload',
-        ...(parsed.clientRequestId ? { clientRequestId: parsed.clientRequestId } : {}),
-        verifiedCount: 0,
-        likeCount: 0,
-        moderatorVerified: false,
-        createdAt: new Date().toISOString(),
-      };
-      memoryPosts.unshift(created);
+      let created: SerializedPost;
+
+      if (isMongoConnected()) {
+        try {
+          const doc = await Post.create({
+            authorUid: user.uid,
+            username: user.displayName,
+            caption: parsed.caption,
+            mediaUrl: parsed.mediaUrl,
+            matchTag: parsed.matchTag ?? 'Verified Upload',
+            ...(reqId ? { clientRequestId: reqId } : {}),
+          });
+          const obj = doc.toObject();
+          created = {
+            _id: String(obj._id),
+            authorUid: obj.authorUid,
+            username: obj.username,
+            caption: obj.caption,
+            mediaUrl: obj.mediaUrl,
+            matchTag: obj.matchTag ?? 'Verified Upload',
+            ...(obj.clientRequestId ? { clientRequestId: obj.clientRequestId } : {}),
+            verifiedCount: obj.verifiedCount ?? 0,
+            likeCount: obj.likeCount ?? 0,
+            moderatorVerified: Boolean(obj.moderatorVerified),
+            createdAt:
+              obj.createdAt instanceof Date
+                ? obj.createdAt.toISOString()
+                : new Date().toISOString(),
+          };
+        } catch (err) {
+          if (reqId && isDuplicateKeyError(err)) {
+            const existing = await Post.findOne({ clientRequestId: reqId }).lean();
+            if (existing) {
+              const serialized: SerializedPost = {
+                _id: String(existing._id),
+                authorUid: existing.authorUid,
+                username: existing.username,
+                caption: existing.caption,
+                mediaUrl: existing.mediaUrl,
+                matchTag: existing.matchTag ?? 'Verified Upload',
+                ...(existing.clientRequestId ? { clientRequestId: existing.clientRequestId } : {}),
+                verifiedCount: existing.verifiedCount ?? 0,
+                likeCount: existing.likeCount ?? 0,
+                moderatorVerified: Boolean(existing.moderatorVerified),
+                createdAt:
+                  existing.createdAt instanceof Date
+                    ? existing.createdAt.toISOString()
+                    : new Date().toISOString(),
+              };
+              idempotencyCache.set(reqId, serialized);
+              return { doc: serialized, createdNew: false };
+            }
+          }
+          throw err;
+        }
+      } else {
+        created = {
+          _id: `post-${crypto.randomUUID()}`,
+          authorUid: user.uid,
+          username: user.displayName,
+          caption: parsed.caption,
+          mediaUrl: parsed.mediaUrl,
+          matchTag: parsed.matchTag ?? 'Verified Upload',
+          ...(reqId ? { clientRequestId: reqId } : {}),
+          verifiedCount: 0,
+          likeCount: 0,
+          moderatorVerified: false,
+          createdAt: new Date().toISOString(),
+        };
+        memoryPosts.unshift(created);
+      }
+
+      if (reqId) {
+        idempotencyCache.set(reqId, created);
+      }
+
+      if (pusherClient) {
+        await pusherClient.trigger('posts', 'inserted', created);
+      }
+
+      return { doc: created, createdNew: true };
+    };
+
+    if (reqId) {
+      const promise = executePersist().then((r) => r.doc);
+      inflightRequests.set(reqId, promise);
+      try {
+        const doc = await promise;
+        res.status(201).json(doc);
+      } finally {
+        inflightRequests.delete(reqId);
+      }
+      return;
     }
 
-    if (pusherClient) {
-      await pusherClient.trigger('posts', 'inserted', created);
-    }
-
-    res.status(201).json(created);
+    const { doc, createdNew } = await executePersist();
+    res.status(createdNew ? 201 : 200).json(doc);
   });
 
   /**
    * PATCH /api/v2/posts/:id/engage (Homework 1 atomic engagement persistence)
-   * Protected by Firebase Bearer Token; performs atomic `$inc` on `likeCount` or `verifiedCount`.
    */
   router.patch('/:id/engage', verifyFirebaseToken, async (req: Request, res: Response) => {
     const postId = req.params.id;
@@ -208,4 +285,6 @@ export function createPostsRouter(): Router {
 
 export function clearMemoryPostsForTests(): void {
   memoryPosts.length = 0;
+  idempotencyCache.clear();
+  inflightRequests.clear();
 }

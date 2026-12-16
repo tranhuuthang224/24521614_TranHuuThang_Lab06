@@ -17,6 +17,7 @@ export const PostSchema = z.object({
   likeCount: z.number().int().nonnegative().optional(),
   moderatorVerified: z.boolean().optional(),
   optimistic: z.boolean().optional(),
+  pendingSync: z.boolean().optional(),
 });
 
 export type Post = z.infer<typeof PostSchema>;

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Activity, Flame, LogIn, LogOut, ShieldAlert } from 'lucide-react';
 import { INITIAL_POSTS, INITIAL_STORIES } from './data/seedEvidence';
 import { useAuth } from './hooks/useAuth';
-import { usePusherDelta } from './hooks/useSocialFeed';
+import { useOptimisticSocialFeed } from './hooks/useOptimisticSocialFeed';
 import { StoriesStrip } from './components/StoriesStrip';
 import { MediaUpload } from './components/MediaUpload';
 import { PostStream } from './components/PostStream';
@@ -22,11 +22,15 @@ export const App: React.FC = () => {
   const { user, signIn, register, signOut } = useAuth();
   const {
     posts,
+    pendingQueueCount,
+    flushing,
     prependPost,
     addOptimisticPost,
     rollbackOptimisticPost,
     replacePosts,
-  } = usePusherDelta(INITIAL_POSTS);
+    queueOfflinePost,
+    flushOfflineQueue,
+  } = useOptimisticSocialFeed(INITIAL_POSTS, user);
   const [activeView, setActiveView] = useState<ActiveHubView>('evidence');
   const [activeStoryId, setActiveStoryId] = useState<string | null>(
     INITIAL_STORIES[0]?._id ?? null,
@@ -171,6 +175,23 @@ export const App: React.FC = () => {
           </div>
         )}
 
+        {pendingQueueCount > 0 && (
+          <div role="status" className={styles.toastBar} data-testid="offline-queue-banner">
+            <span>
+              IndexedDB Offline Queue: {pendingQueueCount} item(s) marked{' '}
+              <strong>Pending Sync</strong>.
+            </span>
+            <button
+              type="button"
+              className={styles.secondaryButton}
+              disabled={flushing}
+              onClick={() => void flushOfflineQueue()}
+            >
+              {flushing ? 'Syncing...' : 'Sync Now'}
+            </button>
+          </div>
+        )}
+
         {activeView === 'evidence' ? (
           <>
             <StoriesStrip
@@ -184,6 +205,7 @@ export const App: React.FC = () => {
               onRequireAuth={() => setAuthDialogOpen(true)}
               onOptimisticAdd={addOptimisticPost}
               onOptimisticRollback={rollbackOptimisticPost}
+              onQueueOffline={queueOfflinePost}
               onPostPublished={(created) => {
                 prependPost(created);
               }}

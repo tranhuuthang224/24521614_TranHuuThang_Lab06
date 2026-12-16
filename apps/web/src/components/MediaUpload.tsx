@@ -2,6 +2,7 @@ import React, { useEffect, useId, useRef, useState } from 'react';
 import { ShieldCheck, UploadCloud } from 'lucide-react';
 import { auth } from '../lib/firebase';
 import { EvidenceSubmissionSchema, PostSchema, type Post } from '../types/post';
+import type { OfflineQueuedPost } from '../lib/offlineQueue';
 import type { AuthSessionUser } from '../types/auth';
 import styles from '../App.module.css';
 
@@ -18,6 +19,7 @@ export interface MediaUploadProps {
   onPostPublished: (post: Post) => void;
   onOptimisticAdd?: (post: Post) => void;
   onOptimisticRollback?: (clientRequestId: string) => void;
+  onQueueOffline?: (item: OfflineQueuedPost) => Promise<void>;
 }
 
 interface R2SignResponse {
@@ -55,6 +57,7 @@ export const MediaUpload: React.FC<MediaUploadProps> = ({
   onPostPublished,
   onOptimisticAdd,
   onOptimisticRollback,
+  onQueueOffline,
 }) => {
   const fileInputId = useId();
   const captionId = useId();
@@ -264,20 +267,45 @@ export const MediaUpload: React.FC<MediaUploadProps> = ({
       setStageLabel('Committing verified CDN pointer to MongoDB...');
 
       // Step 3: Commit lightweight JSON metadata & immutable CDN URL to Express 5
-      const postRes = await fetch(`${base}/api/v2/posts`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${idToken}`,
-        },
-        body: JSON.stringify({
-          caption: parsedForm.data.caption,
-          matchTag: parsedForm.data.matchTag,
-          mediaUrl: publicUrl,
-          clientRequestId,
-        }),
-        signal: controller.signal,
-      });
+      let postRes: Response;
+      try {
+        postRes = await fetch(`${base}/api/v2/posts`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${idToken}`,
+          },
+          body: JSON.stringify({
+            caption: parsedForm.data.caption,
+            matchTag: parsedForm.data.matchTag,
+            mediaUrl: publicUrl,
+            clientRequestId,
+          }),
+          signal: controller.signal,
+        });
+      } catch (networkErr) {
+        if (onQueueOffline && !(networkErr instanceof DOMException && networkErr.name === 'AbortError')) {
+          onOptimisticRollback?.(clientRequestId);
+          await onQueueOffline({
+            clientRequestId,
+            authorUid: activeUser.uid,
+            username: activeUser.displayName,
+            caption: parsedForm.data.caption,
+            matchTag: parsedForm.data.matchTag,
+            mediaUrl: publicUrl,
+            createdAt: new Date().toISOString(),
+          });
+          setCaption('');
+          setSelectedFile(null);
+          setProgress(0);
+          setStageLabel('');
+          setStatusMessage(
+            'Network offline: evidence saved to IndexedDB Offline Queue (Pending Sync). It will flush automatically when online.',
+          );
+          return;
+        }
+        throw networkErr;
+      }
 
       if (!postRes.ok) {
         const errBody = (await postRes.json().catch(() => null)) as { error?: string } | null;
