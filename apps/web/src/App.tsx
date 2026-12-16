@@ -12,7 +12,13 @@ import styles from './App.module.css';
 
 export const App: React.FC = () => {
   const { user, signIn, register, signOut } = useAuth();
-  const { posts, prependPost, replacePosts } = usePusherDelta(INITIAL_POSTS);
+  const {
+    posts,
+    prependPost,
+    addOptimisticPost,
+    rollbackOptimisticPost,
+    replacePosts,
+  } = usePusherDelta(INITIAL_POSTS);
   const [activeStoryId, setActiveStoryId] = useState<string | null>(
     INITIAL_STORIES[0]?._id ?? null,
   );
@@ -131,6 +137,8 @@ export const App: React.FC = () => {
         <MediaUpload
           user={user}
           onRequireAuth={() => setAuthDialogOpen(true)}
+          onOptimisticAdd={addOptimisticPost}
+          onOptimisticRollback={rollbackOptimisticPost}
           onPostPublished={(created) => {
             prependPost(created);
           }}

@@ -12,9 +12,11 @@ export const PostSchema = z.object({
   mediaUrl: z.string().url(),
   createdAt: z.string().datetime(),
   matchTag: z.string().max(60).optional(),
+  clientRequestId: z.string().max(80).optional(),
   verifiedCount: z.number().int().nonnegative().optional(),
   likeCount: z.number().int().nonnegative().optional(),
   moderatorVerified: z.boolean().optional(),
+  optimistic: z.boolean().optional(),
 });
 
 export type Post = z.infer<typeof PostSchema>;

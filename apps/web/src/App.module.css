@@ -99,6 +99,9 @@
 }
 
 .pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
   font-size: 0.78rem;
   font-weight: 600;
   color: var(--accent-text);
@@ -106,6 +109,39 @@
   border: 1px solid rgba(56, 189, 248, 0.35);
   border-radius: 999px;
   padding: 0.25rem 0.7rem;
+}
+
+.carouselTitleGroup {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.carouselControls {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.providerRow {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  flex-wrap: wrap;
+}
+
+.pendingBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  font-size: 0.76rem;
+  font-weight: 600;
+  color: var(--warning-text);
+  background: var(--warning-bg);
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  padding: 0.18rem 0.55rem;
+  border-radius: 6px;
 }
 
 /* Stories Strip */

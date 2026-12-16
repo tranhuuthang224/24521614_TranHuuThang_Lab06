@@ -1,5 +1,11 @@
 import React from 'react';
-import { Activity, AlertTriangle, ShieldCheck } from 'lucide-react';
+import {
+  Activity,
+  AlertTriangle,
+  ChevronLeft,
+  ChevronRight,
+  ShieldCheck,
+} from 'lucide-react';
 import type { Story, StoryProps } from '../types/post';
 import styles from '../App.module.css';
 
@@ -15,23 +21,64 @@ function renderSeverityIcon(severity: Story['severity']) {
 }
 
 /**
- * Sprint 1 Deliverable: `<StoriesStrip />`
- * High-density horizontal strip for real-time #JusticeForHimassTanVuu player incident logs.
+ * Sprint 1 & Homework 1 Deliverable: `<StoriesStrip />` (Interactive Incident Stories Carousel)
+ * Accessible horizontal incident dossier carousel with Previous/Next controls, ARIA pressed state,
+ * and live region summary updates.
  */
 export const StoriesStrip: React.FC<StoryProps> = ({
   stories,
   activeStoryId,
   onSelectStory,
 }) => {
-  const activeStory = stories.find((s) => s._id === activeStoryId) ?? null;
+  const activeIndex = stories.findIndex((s) => s._id === activeStoryId);
+  const activeStory = activeIndex >= 0 ? (stories[activeIndex] ?? null) : null;
+
+  const handleCycle = (direction: -1 | 1) => {
+    if (stories.length === 0) return;
+    const baseIndex = activeIndex >= 0 ? activeIndex : 0;
+    const nextIndex = (baseIndex + direction + stories.length) % stories.length;
+    const nextStory = stories[nextIndex];
+    if (nextStory) {
+      onSelectStory(nextStory);
+    }
+  };
 
   return (
-    <section aria-labelledby="stories-strip-heading" className={styles.storiesSection}>
+    <section
+      aria-labelledby="stories-strip-heading"
+      aria-roledescription="carousel"
+      className={styles.storiesSection}
+    >
       <div className={styles.sectionHeader}>
-        <h2 id="stories-strip-heading" className={styles.sectionTitle}>
-          Live Player Incident Stories
-        </h2>
-        <span className={styles.pill}>{stories.length} Active Logs</span>
+        <div className={styles.carouselTitleGroup}>
+          <h2 id="stories-strip-heading" className={styles.sectionTitle}>
+            Live Player Incident Stories
+          </h2>
+          <span className={styles.pill}>
+            {activeIndex >= 0
+              ? `Log ${activeIndex + 1} / ${stories.length}`
+              : `${stories.length} Active Logs`}
+          </span>
+        </div>
+
+        <div className={styles.carouselControls} role="group" aria-label="Stories carousel controls">
+          <button
+            type="button"
+            className={styles.iconButton}
+            aria-label="Previous incident story"
+            onClick={() => handleCycle(-1)}
+          >
+            <ChevronLeft size={18} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className={styles.iconButton}
+            aria-label="Next incident story"
+            onClick={() => handleCycle(1)}
+          >
+            <ChevronRight size={18} aria-hidden="true" />
+          </button>
+        </div>
       </div>
 
       <div className={styles.storiesStrip} role="list" aria-label="Player incident logs">

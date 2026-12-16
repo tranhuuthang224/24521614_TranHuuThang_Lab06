@@ -19,10 +19,32 @@ export interface UseSocialFeedOptions {
   createPusher?: (key: string, options: { cluster: string }) => PusherClientLike;
 }
 
+function mergeDedupedPost(prev: Post[], incoming: Post): Post[] {
+  const existingIdx = prev.findIndex(
+    (p) =>
+      p._id === incoming._id ||
+      (Boolean(incoming.clientRequestId) &&
+        p.clientRequestId === incoming.clientRequestId),
+  );
+
+  if (existingIdx !== -1) {
+    const existing = prev[existingIdx];
+    // Replace optimistic placeholder with server-confirmed post; ignore duplicate confirmed broadcast
+    if (existing?.optimistic && !incoming.optimistic) {
+      const next = [...prev];
+      next[existingIdx] = { ...incoming, optimistic: false };
+      return next;
+    }
+    return prev;
+  }
+
+  return [incoming, ...prev];
+}
+
 /**
- * Exercise 0.2 & Sprint 1 Code Contract (Slides 8, 9 & 23):
- * Real-Time Delta Feed Sync with strict Zod runtime validation, `_id` deduplication,
- * zero full-feed refetches, and deterministic unmount teardown (`unbind_all`, `unsubscribe`, `disconnect`).
+ * Exercise 0.2, Sprint 1 & Homework 1 Code Contract (Slides 8, 9, 19 & 23):
+ * Real-Time Delta Feed Sync with strict Zod runtime validation, `_id` + `clientRequestId`
+ * optimistic deduplication, rollback support, and deterministic unmount teardown.
  */
 export function useSocialFeed(
   initialPosts: Post[],
@@ -38,18 +60,29 @@ export function useSocialFeed(
   const prependPost = useCallback((rawDoc: unknown): boolean => {
     const parsed = PostSchema.safeParse(rawDoc);
     if (!parsed.success) return false;
-    const doc = parsed.data;
-    setPosts((prev) => (prev.some((p) => p._id === doc._id) ? prev : [doc, ...prev]));
+    setPosts((prev) => mergeDedupedPost(prev, parsed.data));
     return true;
+  }, []);
+
+  const addOptimisticPost = useCallback((optimisticPost: Post): void => {
+    setPosts((prev) => mergeDedupedPost(prev, { ...optimisticPost, optimistic: true }));
+  }, []);
+
+  const rollbackOptimisticPost = useCallback((clientRequestId: string): void => {
+    setPosts((prev) => prev.filter((p) => p.clientRequestId !== clientRequestId));
   }, []);
 
   const replacePosts = useCallback((nextPosts: Post[]): void => {
     setPosts((prev) => {
       const merged: Post[] = [];
-      const seen = new Set<string>();
+      const seenIds = new Set<string>();
+      const seenReqIds = new Set<string>();
       for (const item of [...nextPosts, ...prev]) {
-        if (!seen.has(item._id)) {
-          seen.add(item._id);
+        const dupId = seenIds.has(item._id);
+        const dupReq = Boolean(item.clientRequestId && seenReqIds.has(item.clientRequestId));
+        if (!dupId && !dupReq) {
+          seenIds.add(item._id);
+          if (item.clientRequestId) seenReqIds.add(item.clientRequestId);
           merged.push(item);
         }
       }
@@ -70,8 +103,7 @@ export function useSocialFeed(
     channel.bind('inserted', (rawDoc: unknown) => {
       const parsed = PostSchema.safeParse(rawDoc);
       if (!parsed.success) return;
-      const doc = parsed.data;
-      setPosts((prev) => (prev.some((p) => p._id === doc._id) ? prev : [doc, ...prev]));
+      setPosts((prev) => mergeDedupedPost(prev, parsed.data));
     });
 
     return () => {
@@ -85,6 +117,8 @@ export function useSocialFeed(
     posts,
     setPosts,
     prependPost,
+    addOptimisticPost,
+    rollbackOptimisticPost,
     replacePosts,
   };
 }

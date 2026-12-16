@@ -1,13 +1,12 @@
 import React, { useState } from 'react';
-import { CheckCircle2, Heart, Share2, ShieldCheck } from 'lucide-react';
+import { CheckCircle2, Clock, Heart, Share2, ShieldCheck } from 'lucide-react';
 import type { PostProps } from '../types/post';
 import styles from '../App.module.css';
 
 /**
- * Sprint 1 Deliverable: `<EvidencePostCard />`
- * WCAG 2.2 AA compliant card: semantic `<article>`, `<time dateTime>`, `<img loading="lazy" alt>`,
- * and accessible `<button type="button">` actions with dynamic `aria-pressed` & `aria-label`.
- * Zero clickable `<div>` options and zero JSX debugging `console.log` statements.
+ * Sprint 1 & Homework 1 Code Contract (Slides 9, 19 & 30):
+ * WCAG 2.2 AA `<article className="evidence-card">` with `<header>`, `<time dateTime>`,
+ * `<img loading="lazy" alt>`, optimistic pending badge, and semantic `<button aria-pressed>` controls.
  */
 export const EvidencePostCard: React.FC<PostProps> = ({
   post,
@@ -40,7 +39,11 @@ export const EvidencePostCard: React.FC<PostProps> = ({
   };
 
   return (
-    <article className={styles.postCard} aria-label={`Evidence post by ${post.username}`}>
+    <article
+      className={`evidence-card ${styles.postCard}`}
+      aria-label={`Evidence post by ${post.username}`}
+      aria-busy={post.optimistic ? true : undefined}
+    >
       <header className={styles.postHeader}>
         <div className={styles.postAuthorBlock}>
           <h3 className={styles.postAuthor}>{post.username}</h3>
@@ -50,6 +53,12 @@ export const EvidencePostCard: React.FC<PostProps> = ({
               <span className={styles.verifiedBadge}>
                 <ShieldCheck size={14} aria-hidden="true" />
                 <span>Moderator Verified</span>
+              </span>
+            )}
+            {post.optimistic && (
+              <span className={styles.pendingBadge}>
+                <Clock size={14} aria-hidden="true" />
+                <span>Optimistic Upload • Syncing...</span>
               </span>
             )}
           </div>
@@ -64,7 +73,7 @@ export const EvidencePostCard: React.FC<PostProps> = ({
           src={post.mediaUrl}
           alt={post.caption}
           loading="lazy"
-          className={styles.postMedia}
+          className={`media-preview ${styles.postMedia}`}
         />
       </div>
 
@@ -73,10 +82,13 @@ export const EvidencePostCard: React.FC<PostProps> = ({
       <footer className={styles.postActions} aria-label="Evidence actions">
         <button
           type="button"
-          className={liked ? `${styles.actionButton} ${styles.actionButtonActive}` : styles.actionButton}
+          className={
+            liked ? `${styles.actionButton} ${styles.actionButtonActive}` : styles.actionButton
+          }
           aria-pressed={liked}
           aria-label={`Like evidence post by ${post.username} (${likeTotal} likes)`}
           onClick={handleLikeClick}
+          disabled={Boolean(post.optimistic)}
         >
           <Heart size={18} aria-hidden="true" />
           <span>Like ({likeTotal})</span>
@@ -90,17 +102,25 @@ export const EvidencePostCard: React.FC<PostProps> = ({
           aria-pressed={verified}
           aria-label={`Verify evidence post by ${post.username} (${verifyTotal} verifications)`}
           onClick={handleVerifyClick}
+          disabled={Boolean(post.optimistic)}
         >
           <CheckCircle2 size={18} aria-hidden="true" />
-          <span>{verified ? `Verified (${verifyTotal})` : `Verify (${verifyTotal})`}</span>
+          <span>
+            {verified
+              ? `Evidence Verified (${verifyTotal})`
+              : `Verify Evidence (${verifyTotal})`}
+          </span>
         </button>
 
         <button
           type="button"
-          className={shared ? `${styles.actionButton} ${styles.actionButtonActive}` : styles.actionButton}
+          className={
+            shared ? `${styles.actionButton} ${styles.actionButtonActive}` : styles.actionButton
+          }
           aria-pressed={shared}
           aria-label={`Share evidence post by ${post.username}`}
           onClick={handleShareClick}
+          disabled={Boolean(post.optimistic)}
         >
           <Share2 size={18} aria-hidden="true" />
           <span>{shared ? 'Link Copied' : 'Share'}</span>

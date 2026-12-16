@@ -14,6 +14,7 @@ export const PostSchema = new Schema(
     caption: { type: String, required: true, trim: true, maxlength: 1000 },
     mediaUrl: { type: String, required: true, trim: true },
     matchTag: { type: String, trim: true, maxlength: 60, default: 'General Evidence' },
+    clientRequestId: { type: String, trim: true, maxlength: 80, sparse: true, unique: true },
     verifiedCount: { type: Number, default: 0, min: 0 },
     likeCount: { type: Number, default: 0, min: 0 },
     moderatorVerified: { type: Boolean, default: false },

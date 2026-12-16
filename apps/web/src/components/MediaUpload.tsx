@@ -8,39 +8,60 @@ import styles from '../App.module.css';
 const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 
+export type DirectUploadProvider = 'r2' | 'cloudinary';
+
 export interface MediaUploadProps {
   user: AuthSessionUser | null;
   apiBaseUrl?: string;
+  defaultProvider?: DirectUploadProvider;
   onRequireAuth: () => void;
   onPostPublished: (post: Post) => void;
+  onOptimisticAdd?: (post: Post) => void;
+  onOptimisticRollback?: (clientRequestId: string) => void;
 }
 
-interface SignResponse {
+interface R2SignResponse {
   uploadUrl: string;
   publicUrl: string;
   expiresIn: number;
 }
 
+interface CloudinarySignResponse {
+  signature: string;
+  timestamp: number;
+  folder: string;
+  apiKey: string;
+  cloudName: string;
+  ttl: number;
+}
+
+interface CloudinaryUploadResponse {
+  secure_url?: string;
+  url?: string;
+}
+
 /**
- * Sprint 2 Code Contract (Part A — Slides 12 & 24):
- * Reactive Direct Media Upload component using native Web APIs (`File`, `Blob`, `fetch`, `AbortController`).
- * - Zero Node.js `'form-data'` imports
- * - Zero cloud storage secrets in client bundle
- * - Two-tier client verification (MIME + 5MB) before requesting presigned URL
- * - Animated progress bar with accessible `role="progressbar"`
- * - Explicit `res.ok` checks across every network hop
+ * Sprint 2 & Homework 1 Code Contract (Slides 12, 19, 24 & 30):
+ * Reactive Direct Media Upload component using native Web APIs (`FormData`, `File`, `fetch`, `AbortController`).
+ * - Supports both R2/S3 Presigned PUT (`/api/v2/media/sign`) and Cloudinary Signed Upload (`/api/v2/media/sign-cloudinary`)
+ * - Dynamic optimistic UI preview with `clientRequestId` deduplication and automatic error rollback
+ * - Zero Node.js `'form-data'` imports and zero client-bundle storage secrets
  */
 export const MediaUpload: React.FC<MediaUploadProps> = ({
   user,
   apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? '',
+  defaultProvider = 'r2',
   onRequireAuth,
   onPostPublished,
+  onOptimisticAdd,
+  onOptimisticRollback,
 }) => {
   const fileInputId = useId();
   const captionId = useId();
   const tagId = useId();
 
   const abortControllerRef = useRef<AbortController | null>(null);
+  const [provider, setProvider] = useState<DirectUploadProvider>(defaultProvider);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [caption, setCaption] = useState('');
   const [matchTag, setMatchTag] = useState('Round 4 • Erangel');
@@ -107,55 +128,136 @@ export const MediaUpload: React.FC<MediaUploadProps> = ({
     abortControllerRef.current = controller;
 
     const base = apiBaseUrl.replace(/\/$/, '');
+    const clientRequestId = crypto.randomUUID();
+    const optimisticPreviewUrl =
+      typeof URL !== 'undefined' && typeof URL.createObjectURL === 'function'
+        ? URL.createObjectURL(selectedFile)
+        : 'https://cdn.example.com/pending-preview.png';
+
+    onOptimisticAdd?.({
+      _id: `optimistic-${clientRequestId}`,
+      authorUid: activeUser.uid,
+      username: activeUser.displayName,
+      caption: parsedForm.data.caption,
+      matchTag: parsedForm.data.matchTag,
+      mediaUrl: optimisticPreviewUrl,
+      createdAt: new Date().toISOString(),
+      clientRequestId,
+      verifiedCount: 0,
+      likeCount: 0,
+      moderatorVerified: false,
+      optimistic: true,
+    });
 
     setUploading(true);
     setProgress(15);
-    setStageLabel('Requesting short-lived presigned upload URL...');
+    setStageLabel(
+      provider === 'cloudinary'
+        ? 'Requesting 1-hour Cloudinary signed parameters...'
+        : 'Requesting short-lived presigned upload URL...',
+    );
 
     try {
       const idToken = await activeUser.getIdToken();
+      let publicUrl = '';
 
-      // Step 1: Request short-lived presigned PUT URL from Express 5
-      const signRes = await fetch(`${base}/api/v2/media/sign`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${idToken}`,
-        },
-        body: JSON.stringify({
-          mimeType: selectedFile.type,
-          size: selectedFile.size,
-        }),
-        signal: controller.signal,
-      });
+      if (provider === 'cloudinary') {
+        // Step 1 (Cloudinary): Obtain ephemeral 1-hour signature from Express 5
+        const signRes = await fetch(`${base}/api/v2/media/sign-cloudinary`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${idToken}`,
+          },
+          body: JSON.stringify({
+            folder: 'evidence-feed',
+            mimeType: selectedFile.type,
+            size: selectedFile.size,
+          }),
+          signal: controller.signal,
+        });
 
-      if (!signRes.ok) {
-        const errBody = (await signRes.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(
-          errBody?.error ?? `Signing request failed with HTTP ${signRes.status}.`,
+        if (!signRes.ok) {
+          const errBody = (await signRes.json().catch(() => null)) as { error?: string } | null;
+          throw new Error(
+            errBody?.error ?? `Cloudinary signing failed with HTTP ${signRes.status}.`,
+          );
+        }
+
+        const signed = (await signRes.json()) as CloudinarySignResponse;
+        setProgress(50);
+        setStageLabel('Uploading directly to Cloudinary via native FormData...');
+
+        // Step 2 (Cloudinary): Native browser FormData direct upload (zero Node 'form-data')
+        const formData = new FormData();
+        formData.append('file', selectedFile);
+        formData.append('api_key', signed.apiKey);
+        formData.append('timestamp', String(signed.timestamp));
+        formData.append('signature', signed.signature);
+        formData.append('folder', signed.folder);
+
+        const cloudUploadRes = await fetch(
+          `https://api.cloudinary.com/v1_1/${encodeURIComponent(signed.cloudName)}/image/upload`,
+          {
+            method: 'POST',
+            body: formData,
+            signal: controller.signal,
+          },
         );
-      }
 
-      const { uploadUrl, publicUrl } = (await signRes.json()) as SignResponse;
-      if (!uploadUrl || !publicUrl) {
-        throw new Error('Server returned an incomplete presigned upload payload.');
-      }
+        if (!cloudUploadRes.ok) {
+          throw new Error(`Direct Cloudinary upload failed with HTTP ${cloudUploadRes.status}.`);
+        }
 
-      setProgress(50);
-      setStageLabel('Uploading binary stream directly to object storage...');
+        const uploaded = (await cloudUploadRes.json()) as CloudinaryUploadResponse;
+        publicUrl = uploaded.secure_url ?? uploaded.url ?? '';
+        if (!publicUrl) {
+          throw new Error('Cloudinary response did not include a secure_url.');
+        }
+      } else {
+        // Step 1 (R2/S3): Request short-lived presigned PUT URL from Express 5
+        const signRes = await fetch(`${base}/api/v2/media/sign`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${idToken}`,
+          },
+          body: JSON.stringify({
+            mimeType: selectedFile.type,
+            size: selectedFile.size,
+          }),
+          signal: controller.signal,
+        });
 
-      // Step 2: Direct PUT binary payload bypassing application RAM / GridFS
-      const putRes = await fetch(uploadUrl, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': selectedFile.type,
-        },
-        body: selectedFile,
-        signal: controller.signal,
-      });
+        if (!signRes.ok) {
+          const errBody = (await signRes.json().catch(() => null)) as { error?: string } | null;
+          throw new Error(
+            errBody?.error ?? `Signing request failed with HTTP ${signRes.status}.`,
+          );
+        }
 
-      if (!putRes.ok) {
-        throw new Error(`Direct object storage upload failed with HTTP ${putRes.status}.`);
+        const { uploadUrl, publicUrl: r2PublicUrl } = (await signRes.json()) as R2SignResponse;
+        if (!uploadUrl || !r2PublicUrl) {
+          throw new Error('Server returned an incomplete presigned upload payload.');
+        }
+        publicUrl = r2PublicUrl;
+
+        setProgress(50);
+        setStageLabel('Uploading binary stream directly to object storage...');
+
+        // Step 2 (R2/S3): Direct PUT binary payload bypassing application RAM / GridFS
+        const putRes = await fetch(uploadUrl, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': selectedFile.type,
+          },
+          body: selectedFile,
+          signal: controller.signal,
+        });
+
+        if (!putRes.ok) {
+          throw new Error(`Direct object storage upload failed with HTTP ${putRes.status}.`);
+        }
       }
 
       setProgress(85);
@@ -172,6 +274,7 @@ export const MediaUpload: React.FC<MediaUploadProps> = ({
           caption: parsedForm.data.caption,
           matchTag: parsedForm.data.matchTag,
           mediaUrl: publicUrl,
+          clientRequestId,
         }),
         signal: controller.signal,
       });
@@ -191,11 +294,12 @@ export const MediaUpload: React.FC<MediaUploadProps> = ({
 
       setProgress(100);
       setStageLabel('Upload verified and published.');
-      onPostPublished(validatedPost.data);
+      onPostPublished({ ...validatedPost.data, clientRequestId, optimistic: false });
       setCaption('');
       setSelectedFile(null);
       setStatusMessage('Evidence uploaded directly to signed storage and published to feed.');
     } catch (err) {
+      onOptimisticRollback?.(clientRequestId);
       if (err instanceof DOMException && err.name === 'AbortError') {
         setErrorMessage('Upload cancelled.');
       } else {
@@ -204,6 +308,13 @@ export const MediaUpload: React.FC<MediaUploadProps> = ({
       setProgress(0);
       setStageLabel('');
     } finally {
+      if (
+        optimisticPreviewUrl.startsWith('blob:') &&
+        typeof URL !== 'undefined' &&
+        typeof URL.revokeObjectURL === 'function'
+      ) {
+        URL.revokeObjectURL(optimisticPreviewUrl);
+      }
       setUploading(false);
     }
   };
@@ -214,9 +325,32 @@ export const MediaUpload: React.FC<MediaUploadProps> = ({
         <h2 id="signed-upload-heading" className={styles.sectionTitle}>
           Signed Direct Media Upload Pipeline
         </h2>
-        <span className={styles.pill}>
-          <ShieldCheck size={14} aria-hidden="true" /> Zero GridFS • Presigned PUT (≤ 5MB)
-        </span>
+
+        <div className={styles.providerRow}>
+          <div className={styles.filterGroup} role="group" aria-label="Direct upload storage provider">
+            <button
+              type="button"
+              className={provider === 'r2' ? styles.filterButtonActive : styles.filterButton}
+              aria-pressed={provider === 'r2'}
+              onClick={() => setProvider('r2')}
+              disabled={uploading}
+            >
+              R2 / S3 Presigned PUT
+            </button>
+            <button
+              type="button"
+              className={provider === 'cloudinary' ? styles.filterButtonActive : styles.filterButton}
+              aria-pressed={provider === 'cloudinary'}
+              onClick={() => setProvider('cloudinary')}
+              disabled={uploading}
+            >
+              Cloudinary Signed (1h TTL)
+            </button>
+          </div>
+          <span className={styles.pill}>
+            <ShieldCheck size={14} aria-hidden="true" /> Zero GridFS • ≤ 5MB
+          </span>
+        </div>
       </div>
 
       <form className={styles.form} onSubmit={handleSubmit} noValidate>

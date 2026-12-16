@@ -2,6 +2,7 @@ import cors from 'cors';
 import express, { type Express } from 'express';
 import helmet from 'helmet';
 import { errorHandler } from './middleware/errorHandler';
+import { createCloudinarySignRouter } from './routes/cloudinarySign';
 import { createMediaRouter } from './routes/media';
 import { createPostsRouter } from './routes/posts';
 
@@ -30,7 +31,7 @@ export function createApp(): Express {
         }
         callback(null, false);
       },
-      methods: ['GET', 'POST', 'PUT', 'OPTIONS'],
+      methods: ['GET', 'POST', 'PUT', 'PATCH', 'OPTIONS'],
       allowedHeaders: ['Content-Type', 'Authorization'],
     }),
   );
@@ -46,6 +47,8 @@ export function createApp(): Express {
   });
 
   app.use('/api/v2/media', createMediaRouter());
+  app.use('/api/v2/media', createCloudinarySignRouter());
+  app.use('/api/v2', createCloudinarySignRouter());
   app.use('/api/v2/posts', createPostsRouter());
 
   app.use(errorHandler);
